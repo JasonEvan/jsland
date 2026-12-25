@@ -15,7 +15,7 @@ struct JSLand {
 }
 
 struct IslandPlacement {
-    static let bodyHeight: CGFloat = 54
+    static let bodyHeight: CGFloat = 184
     let frame: CGRect
     let notchHeight: CGFloat
     private let collapsedSize: CGSize
@@ -118,7 +118,7 @@ private final class IslandView: NSView {
             path.addQuadCurve(to: CGPoint(x: outline.minX, y: top), control: CGPoint(x: left, y: top))
             path.closeSubpath()
         } else {
-            let radius = outline.height / 2
+            let radius = min(20, outline.height / 2)
             path.addRoundedRect(in: outline, cornerWidth: radius, cornerHeight: radius)
         }
         context.addPath(path)
@@ -136,10 +136,9 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         defer: false
     )
     private let content = IslandView()
-    private let label = NSTextField(labelWithString: "Hello World")
-    private lazy var labelCenter = label.centerYAnchor.constraint(
-        equalTo: content.bottomAnchor, constant: -IslandPlacement.bodyHeight / 2
-    )
+    private let clipboard = ClipboardHistoryView()
+    private lazy var clipboardTop = clipboard.topAnchor.constraint(equalTo: content.topAnchor)
+    private lazy var clipboardWidth = clipboard.widthAnchor.constraint(equalToConstant: 268)
     private var hoverTimer: Timer?
     private var animationTimer: Timer?
     private var transition: IslandTransition?
@@ -158,21 +157,21 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         content.wantsLayer = true
         panel.contentView = content
 
-        label.font = .systemFont(ofSize: 17, weight: .semibold)
-        label.textColor = .white
-        label.alphaValue = 0
-        label.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(label)
+        clipboard.alphaValue = 0
+        clipboard.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(clipboard)
         NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            labelCenter,
+            clipboard.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            clipboardTop,
+            clipboardWidth,
+            clipboard.heightAnchor.constraint(equalToConstant: ClipboardHistoryView.preferredHeight),
         ])
 
         let menu = NSMenu()
         let quit = menu.addItem(withTitle: "Quit jsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         quit.target = NSApplication.shared
         content.menu = menu
-        label.menu = menu
+        clipboard.menu = menu
 
         positionIsland()
         // Sampling also works over the menu bar, without a global input monitor.
@@ -236,11 +235,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
 
     private func render(expansion: CGFloat) {
         content.expansion = expansion
-        let reveal = min(1, max(0, (expansion - 0.75) * 4))
-        if label.alphaValue != reveal {
-            label.alphaValue = reveal
-            labelCenter.constant = -IslandPlacement.bodyHeight / 2 + 3 * (1 - reveal)
-        }
+        let reveal = min(1, max(0, (expansion - 0.9) * 10))
+        if clipboard.alphaValue != reveal { clipboard.alphaValue = reveal }
     }
 
     private func positionIsland() {
@@ -262,6 +258,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
             notchWidth: notchWidth
         )
         content.placement = placement
+        clipboardTop.constant = placement.notchHeight + 12
+        clipboardWidth.constant = placement.frame.width - 44
         panel.setFrame(placement.panelFrame, display: true)
         updateVisibility()
     }
