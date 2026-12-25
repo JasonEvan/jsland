@@ -1,0 +1,50 @@
+# jsland
+
+**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for recent clipboard text and files you want to carry between apps or Spaces.
+
+## Features
+
+| Feature | What it does |
+| --- | --- |
+| **Clipboard History** | Keeps up to 20 recent, distinct text copies after you opt in. Click a card or its copy icon to put the full text back on the clipboard. |
+| **Shelf** | Holds references to local files. Drop a file from Finder onto the island, switch apps or Spaces, then drag the file from Shelf into the destination. |
+
+## Getting started
+
+Requires **macOS** and **Swift 6.4 or later**, available through Xcode or the Xcode Command Line Tools.
+
+From the repository root:
+
+```sh
+swift run jsland
+```
+
+Hover near the notch to open the island. On a Mac without a notch, hover near the top center of the display. The tab bar uses icons; hover over one to see its name. To quit, right-click the island and choose **Quit jsland**, or press `Ctrl+C` in the terminal.
+
+## Using the island
+
+### Clipboard History
+
+1. Open the Clipboard tab and click **Enable History**.
+2. Copy text normally with `⌘C`. New copies appear at the top of the list.
+3. Click an older entry, then press `⌘V` in your destination app.
+
+Clipboard History stores text in memory for the current session. **Clear History** removes the saved entries without clearing the macOS clipboard.
+
+### Shelf
+
+1. Drag a local file from Finder toward the island. Shelf opens automatically when the file enters the drop area.
+2. Drop the file, switch to the destination app or Space, then reopen the island.
+3. Drag the file from Shelf into an app that accepts file drops.
+
+Shelf does not copy or move the original when you add an item. The original must stay at the same path to be dragged again. Click **×** to remove an item from Shelf without deleting the original. Like Clipboard History, Shelf resets when jsland quits.
+
+## Development
+
+jsland is a native macOS app built with Swift, AppKit, and Swift Package Manager.
+
+```sh
+swift test
+```
+
+If Command Line Tools 27.0 reports missing `Developer/usr/lib` or `Developer/Library/Frameworks` search paths, this is a [known Swift Build issue](https://github.com/swiftlang/swift-package-manager/issues/10557), not an extra dependency required by jsland.
