@@ -9,20 +9,21 @@ final class IslandFeatureView: NSView {
     private let tabBar = NSStackView()
     private let pages = NSTabView()
     private let hint = IslandTabHint()
+    private let shelf = ShelfView()
     private weak var hoveredTab: IslandTabButton?
+    private weak var shelfTab: IslandTabButton?
+    var onDragStateChange: (() -> Void)?
+    var isDraggingFile: Bool { shelf.isDragging }
 
     init(pasteboard: NSPasteboard = .general) {
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
 
         let clipboard = ClipboardHistoryView(pasteboard: pasteboard)
-        let overview = IslandOverviewView()
-        clipboard.onSummaryChange = { [weak overview] enabled, count in
-            overview?.updateHistory(enabled: enabled, count: count)
-        }
+        shelf.onDragStateChange = { [weak self] in self?.onDragStateChange?() }
         let features: [(title: String, symbol: String, view: NSView)] = [
             ("Clipboard", "doc.on.clipboard", clipboard),
-            ("Overview", "square.grid.2x2", overview),
+            ("Shelf", "tray", shelf),
         ]
 
         pages.tabViewType = .noTabsNoBorder
@@ -44,6 +45,7 @@ final class IslandFeatureView: NSView {
             button.onHover = { [weak self] button, isInside in self?.updateHint(for: button, isInside: isInside) }
             button.setSelected(index == 0)
             tabBar.addArrangedSubview(button)
+            if feature.view === shelf { shelfTab = button }
         }
         pages.selectTabViewItem(at: 0)
 
@@ -72,6 +74,27 @@ final class IslandFeatureView: NSView {
         for case let button as IslandTabButton in tabBar.arrangedSubviews {
             button.setSelected(button === selected)
         }
+    }
+
+    func updateFileDrop(_ sender: any NSDraggingInfo, isOverIsland: Bool) -> NSDragOperation {
+        guard isOverIsland, sender.draggingSourceOperationMask.contains(.copy),
+              shelf.isReceiving || shelf.canReceive(sender) else {
+            endFileDrop()
+            return []
+        }
+        if !shelf.isReceiving {
+            if let shelfTab { selectTab(shelfTab) }
+            shelf.setReceiving(true)
+        }
+        return .copy
+    }
+
+    func endFileDrop() { shelf.setReceiving(false) }
+
+    func acceptFileDrop(_ sender: any NSDraggingInfo) -> Bool {
+        guard shelf.isReceiving else { return false }
+        endFileDrop()
+        return shelf.receive(from: sender.draggingPasteboard)
     }
 
     private func updateHint(for button: IslandTabButton, isInside: Bool) {
@@ -198,64 +221,3 @@ private final class IslandTabHint: NSView {
     }
 }
 
-@MainActor
-private final class IslandOverviewView: NSView {
-    private let state = NSTextField(labelWithString: "")
-    private let countLabel = NSTextField(labelWithString: "")
-    private let note = NSTextField(labelWithString: "")
-
-    init() {
-        super.init(frame: .zero)
-        let heading = NSTextField(labelWithString: "This session")
-        heading.font = .systemFont(ofSize: 17, weight: .semibold)
-
-        let card = NSView()
-        card.wantsLayer = true
-        card.layer?.cornerRadius = 8
-        card.layer?.borderWidth = 1
-        card.layer?.borderColor = NSColor.white.withAlphaComponent(0.08).cgColor
-        card.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.09).cgColor
-
-        let title = NSTextField(labelWithString: "Clipboard History")
-        title.font = .systemFont(ofSize: 13, weight: .semibold)
-        state.font = .systemFont(ofSize: 11, weight: .semibold)
-        countLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        note.font = .systemFont(ofSize: 11)
-        note.textColor = .secondaryLabelColor
-
-        for view in [heading, card] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        for view in [title, state, countLabel, note] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            card.addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            heading.topAnchor.constraint(equalTo: topAnchor),
-            heading.leadingAnchor.constraint(equalTo: leadingAnchor),
-            card.topAnchor.constraint(equalTo: heading.bottomAnchor, constant: 10),
-            card.leadingAnchor.constraint(equalTo: leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: trailingAnchor),
-            title.topAnchor.constraint(equalTo: card.topAnchor, constant: 11),
-            title.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
-            state.centerYAnchor.constraint(equalTo: title.centerYAnchor),
-            state.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -12),
-            countLabel.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 7),
-            countLabel.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            note.topAnchor.constraint(equalTo: countLabel.bottomAnchor, constant: 4),
-            note.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            note.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -11),
-        ])
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Use init()") }
-
-    func updateHistory(enabled: Bool, count: Int) {
-        state.stringValue = enabled ? "Recording" : "Off"
-        state.textColor = enabled ? .systemGreen : .secondaryLabelColor
-        countLabel.stringValue = count == 1 ? "1 text saved" : "\(count) texts saved"
-        note.stringValue = enabled ? "Clears when jsland quits." : "Enable it from the Clipboard tab."
-    }
-}

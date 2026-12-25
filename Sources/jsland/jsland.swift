@@ -83,12 +83,36 @@ struct IslandTransition {
 @MainActor
 private final class IslandView: NSView {
     override var isFlipped: Bool { true }
+    weak var fileDropTarget: IslandFeatureView?
 
     var placement: IslandPlacement? {
         didSet { needsDisplay = true }
     }
     var expansion: CGFloat = 0 {
         didSet { needsDisplay = true }
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        draggingUpdated(sender)
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard let placement, let fileDropTarget else { return [] }
+        let pointer = convert(sender.draggingLocation, from: nil)
+        let isOverIsland = placement.outline(in: bounds, expansion: expansion).contains(pointer)
+        return fileDropTarget.updateFileDrop(sender, isOverIsland: isOverIsland)
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { fileDropTarget?.endFileDrop() }
+
+    override func draggingEnded(_ sender: any NSDraggingInfo) { fileDropTarget?.endFileDrop() }
+
+    override func prepareForDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        draggingUpdated(sender) == .copy
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        fileDropTarget?.acceptFileDrop(sender) ?? false
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -153,8 +177,14 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         panel.isMovable = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        if #available(macOS 13.0, *) {
+            panel.collectionBehavior.insert(.canJoinAllApplications)
+        }
 
         content.wantsLayer = true
+        content.fileDropTarget = features
+        content.registerForDraggedTypes([.fileURL])
+        features.onDragStateChange = { [weak self] in self?.updateVisibility() }
         panel.contentView = content
 
         features.alphaValue = 0
@@ -191,7 +221,9 @@ private final class IslandController: NSObject, NSApplicationDelegate {
     }
 
     private func updateVisibility() {
-        let shouldShow = content.placement?.shouldShow(at: NSEvent.mouseLocation, isVisible: wantsIsland) ?? false
+        let shouldShow = content.placement.map {
+            features.isDraggingFile || $0.shouldShow(at: NSEvent.mouseLocation, isVisible: wantsIsland)
+        } ?? false
         guard shouldShow != wantsIsland else { return }
         wantsIsland = shouldShow
         let target: CGFloat = shouldShow ? 1 : 0
@@ -205,9 +237,12 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         }
         transition = IslandTransition(from: content.expansion, to: target, startedAt: ProcessInfo.processInfo.systemUptime)
         if animationTimer == nil {
-            animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.advanceTransition() }
             }
+            // Keep the reveal running while AppKit tracks an incoming file drag.
+            RunLoop.main.add(timer, forMode: .common)
+            animationTimer = timer
         }
     }
 
