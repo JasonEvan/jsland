@@ -2,7 +2,11 @@ import AppKit
 
 @MainActor
 final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDelegate {
-    static let preferredHeight: CGFloat = 149
+    nonisolated static let preferredHeight: CGFloat = 149
+
+    var onSummaryChange: ((Bool, Int) -> Void)? {
+        didSet { onSummaryChange?(history.isEnabled, history.items.count) }
+    }
 
     private let history: ClipboardHistory
     private let table = ClipboardTable()
@@ -175,6 +179,7 @@ final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDele
         }
         table.reloadData()
         table.deselectAll(nil)
+        onSummaryChange?(enabled, history.items.count)
     }
 }
 

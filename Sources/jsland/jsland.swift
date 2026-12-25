@@ -15,7 +15,7 @@ struct JSLand {
 }
 
 struct IslandPlacement {
-    static let bodyHeight: CGFloat = 184
+    static let bodyHeight = IslandFeatureView.preferredHeight + 35
     let frame: CGRect
     let notchHeight: CGFloat
     private let collapsedSize: CGSize
@@ -136,9 +136,9 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         defer: false
     )
     private let content = IslandView()
-    private let clipboard = ClipboardHistoryView()
-    private lazy var clipboardTop = clipboard.topAnchor.constraint(equalTo: content.topAnchor)
-    private lazy var clipboardWidth = clipboard.widthAnchor.constraint(equalToConstant: 268)
+    private let features = IslandFeatureView()
+    private lazy var featureTop = features.topAnchor.constraint(equalTo: content.topAnchor)
+    private lazy var featureWidth = features.widthAnchor.constraint(equalToConstant: 268)
     private var hoverTimer: Timer?
     private var animationTimer: Timer?
     private var transition: IslandTransition?
@@ -157,21 +157,21 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         content.wantsLayer = true
         panel.contentView = content
 
-        clipboard.alphaValue = 0
-        clipboard.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(clipboard)
+        features.alphaValue = 0
+        features.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(features)
         NSLayoutConstraint.activate([
-            clipboard.centerXAnchor.constraint(equalTo: content.centerXAnchor),
-            clipboardTop,
-            clipboardWidth,
-            clipboard.heightAnchor.constraint(equalToConstant: ClipboardHistoryView.preferredHeight),
+            features.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            featureTop,
+            featureWidth,
+            features.heightAnchor.constraint(equalToConstant: IslandFeatureView.preferredHeight),
         ])
 
         let menu = NSMenu()
         let quit = menu.addItem(withTitle: "Quit jsland", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         quit.target = NSApplication.shared
         content.menu = menu
-        clipboard.menu = menu
+        features.menu = menu
 
         positionIsland()
         // Sampling also works over the menu bar, without a global input monitor.
@@ -236,7 +236,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
     private func render(expansion: CGFloat) {
         content.expansion = expansion
         let reveal = min(1, max(0, (expansion - 0.9) * 10))
-        if clipboard.alphaValue != reveal { clipboard.alphaValue = reveal }
+        if features.alphaValue != reveal { features.alphaValue = reveal }
     }
 
     private func positionIsland() {
@@ -258,8 +258,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
             notchWidth: notchWidth
         )
         content.placement = placement
-        clipboardTop.constant = placement.notchHeight + 12
-        clipboardWidth.constant = placement.frame.width - 44
+        featureTop.constant = placement.notchHeight + 12
+        featureWidth.constant = placement.frame.width - 44
         panel.setFrame(placement.panelFrame, display: true)
         updateVisibility()
     }
