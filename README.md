@@ -1,6 +1,6 @@
 # jsland
 
-**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for clipboard history, files, quick notes, timers, and Docker containers.
+**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for clipboard history, files, quick notes, timers, Docker containers, and local dev servers.
 
 ## Features
 
@@ -11,6 +11,7 @@
 | **Quick Notes** | Write a note or checklist without leaving your current app. Changes save automatically, and pinned notes stay at the top. |
 | **Timer & Pomodoro** | Run a countdown, stopwatch, or repeating focus and break timer, with progress next to the notch even when the island is closed. |
 | **Docker Monitor** | Check running and stopped containers, their CPU and memory use, and short details without opening a terminal. Read-only and automatically refreshed while the tab is open. |
+| **Local Server** | Automatically finds HTTP servers listening on localhost and opens them in your browser with one click. |
 
 ## Getting started
 
@@ -59,6 +60,12 @@ Switching tabs or closing the island does not stop the timer. Starting another m
 Open the **Docker** tab to see the current Docker context's containers. Running containers show CPU and memory use; click a container for its image, published ports, state, and memory usage and limit. The list refreshes every few seconds while the tab is open and stops polling when you leave the tab or close the island.
 
 This first version is read-only: manage containers from Docker Desktop or the CLI. If the Docker CLI is missing or Docker Engine is unreachable, the tab explains which one is unavailable. No Docker credentials or container data are stored by jsland.
+
+### Local Server
+
+Open the **Local Server** tab to see HTTP dev servers currently listening on `localhost`. Detection uses `lsof`, filters out macOS background services and bundled app-internal listeners, and checks that each port responds over HTTP. Click a row to open `http://localhost:<port>` in your default browser.
+
+The list refreshes every two seconds while you are on the tab and stops when you leave the tab or close the island. Nothing is registered or saved, and jsland does not start or stop your servers. HTTPS-only servers are not detected in this version.
 
 ## Development
 

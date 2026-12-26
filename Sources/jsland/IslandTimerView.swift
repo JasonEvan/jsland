@@ -93,9 +93,9 @@ final class IslandTimerView: NSView, NSTextFieldDelegate {
         super.layout()
         let width = bounds.width
         heading.frame = NSRect(x: 0, y: 3, width: 120, height: 22)
-        context.frame = NSRect(x: width - 132, y: 7, width: 132, height: 16)
+        context.frame = NSRect(x: width - 110, y: 7, width: 110, height: 16)
         for (index, button) in modeButtons.enumerated() {
-            button.frame = NSRect(x: CGFloat(index) * 96, y: 30, width: 93, height: 23)
+            button.frame = NSRect(x: CGFloat(index) * 96, y: 32, width: 93, height: 23)
         }
         timeLabel.frame = NSRect(x: 0, y: 55, width: 145, height: 32)
         statusLabel.frame = NSRect(x: 145, y: 65, width: 90, height: 16)

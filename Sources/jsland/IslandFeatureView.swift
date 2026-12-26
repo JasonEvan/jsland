@@ -12,6 +12,7 @@ final class IslandFeatureView: NSView {
     private let notes: QuickNotesView
     private let timers: IslandTimerView
     private let docker: DockerMonitorView
+    private let localServers: LocalServerView
     let timerStore: IslandTimerStore
     private var panelVisible = false
     private weak var hoveredTab: IslandTabButton?
@@ -23,10 +24,13 @@ final class IslandFeatureView: NSView {
 
     init(pasteboard: NSPasteboard = .general, notesStore: QuickNotesStore = QuickNotesStore(),
          timerStore: IslandTimerStore = IslandTimerStore(),
-         dockerClient: any DockerMonitoring = DockerCLI()) {
+         dockerClient: any DockerMonitoring = DockerCLI(),
+         localServerClient: any LocalServerMonitoring = LocalServerDetector(),
+         openLocalServer: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
         notes = QuickNotesView(store: notesStore)
         timers = IslandTimerView(store: timerStore)
         docker = DockerMonitorView(client: dockerClient)
+        localServers = LocalServerView(client: localServerClient, openURL: openLocalServer)
         self.timerStore = timerStore
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
@@ -41,6 +45,7 @@ final class IslandFeatureView: NSView {
             ("Quick Notes", "note.text", notes),
             ("Timer", "timer", timers),
             ("Docker", "shippingbox", docker),
+            ("Local Server", "network", localServers),
         ]
 
         pages.tabViewType = .noTabsNoBorder
@@ -93,7 +98,7 @@ final class IslandFeatureView: NSView {
             pages.selectTabViewItem(destination)
             if destination.view === notes { notes.showNotes() }
             refreshTimer()
-            updateDockerActivity()
+            updateBackgroundMonitors()
         }
         for case let button as IslandTabButton in tabBar.arrangedSubviews {
             button.setSelected(button === selected)
@@ -103,11 +108,13 @@ final class IslandFeatureView: NSView {
     func setPanelVisible(_ visible: Bool) {
         guard panelVisible != visible else { return }
         panelVisible = visible
-        updateDockerActivity()
+        updateBackgroundMonitors()
     }
 
-    private func updateDockerActivity() {
-        docker.setActive(panelVisible && pages.selectedTabViewItem?.view === docker)
+    private func updateBackgroundMonitors() {
+        let selected = pages.selectedTabViewItem?.view
+        docker.setActive(panelVisible && selected === docker)
+        localServers.setActive(panelVisible && selected === localServers)
     }
 
     func finishTextEditing() {
@@ -170,7 +177,7 @@ private final class IslandTabButton: NSButton {
         setAccessibilityLabel(featureTitle)
 
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(equalToConstant: 32).isActive = true
+        widthAnchor.constraint(equalToConstant: 26).isActive = true
         heightAnchor.constraint(equalToConstant: 24).isActive = true
         wantsLayer = true
         layer?.cornerRadius = 6
