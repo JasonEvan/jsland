@@ -4,6 +4,7 @@
 # Swift Package Manager
 /.build/
 /Packages/
+/dist/
 /.swiftpm/configuration/registries.json
 /.swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 

@@ -1,4 +1,4 @@
-# jsland
+# Jsland
 
 **A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for clipboard history, files, quick notes, timers, Docker containers, and local dev servers.
 
@@ -14,6 +14,14 @@
 | **Local Server** | Automatically finds HTTP servers listening on localhost and opens them in your browser with one click. |
 
 ## Getting started
+
+### Download
+
+Prebuilt **Apple Silicon** app bundles are attached to [GitHub Releases](../../releases). Download `jsland-<version>-macOS.dmg` or `.zip`, then move `jsland.app` to Applications.
+
+The release builds are ad-hoc signed and not notarized yet. On first launch, right-click `jsland.app` and choose **Open**, or allow it from **System Settings → Privacy & Security**.
+
+### Run from source
 
 Requires **macOS** and **Swift 6.4 or later**, available through Xcode or the Xcode Command Line Tools.
 
@@ -74,5 +82,13 @@ jsland is a native macOS app built with Swift, AppKit, and Swift Package Manager
 ```sh
 swift test
 ```
+
+To build a local `.app`, zip, and DMG:
+
+```sh
+./scripts/package-app.sh 0.1.0
+```
+
+Outputs are written to `dist/`. CI runs `swift test` on pushes and pull requests. Pushing a version tag such as `v0.1.0`, or running the **Release** workflow manually from GitHub Actions, tests, packages, and publishes the zip, DMG, and checksums to GitHub Releases.
 
 If Command Line Tools 27.0 reports missing `Developer/usr/lib` or `Developer/Library/Frameworks` search paths, this is a [known Swift Build issue](https://github.com/swiftlang/swift-package-manager/issues/10557), not an extra dependency required by jsland.
