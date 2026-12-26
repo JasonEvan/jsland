@@ -9,20 +9,26 @@ final class IslandFeatureView: NSView {
     private let pages = NSTabView()
     private let hint = IslandTabHint()
     private let shelf = ShelfView()
+    private let notes: QuickNotesView
     private weak var hoveredTab: IslandTabButton?
     private weak var shelfTab: IslandTabButton?
     var onDragStateChange: (() -> Void)?
+    var onNotesEditingChange: ((Bool) -> Void)?
     var isDraggingFile: Bool { shelf.isDragging }
+    var isEditingNote: Bool { notes.isEditing }
 
-    init(pasteboard: NSPasteboard = .general) {
+    init(pasteboard: NSPasteboard = .general, notesStore: QuickNotesStore = QuickNotesStore()) {
+        notes = QuickNotesView(store: notesStore)
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
 
         let clipboard = ClipboardHistoryView(pasteboard: pasteboard)
         shelf.onDragStateChange = { [weak self] in self?.onDragStateChange?() }
+        notes.onEditingChange = { [weak self] editing in self?.onNotesEditingChange?(editing) }
         let features: [(title: String, symbol: String, view: NSView)] = [
             ("Clipboard", "doc.on.clipboard", clipboard),
             ("Shelf", "tray", shelf),
+            ("Quick Notes", "note.text", notes),
         ]
 
         pages.tabViewType = .noTabsNoBorder
@@ -69,11 +75,20 @@ final class IslandFeatureView: NSView {
     required init?(coder: NSCoder) { fatalError("Use init(pasteboard:)") }
 
     @objc private func selectTab(_ selected: IslandTabButton) {
-        pages.selectTabViewItem(at: selected.tag)
+        let destination = pages.tabViewItem(at: selected.tag)
+        if destination !== pages.selectedTabViewItem {
+            if notes.isEditing { notes.finishEditing() }
+            pages.selectTabViewItem(destination)
+            if destination.view === notes { notes.showNotes() }
+        }
         for case let button as IslandTabButton in tabBar.arrangedSubviews {
             button.setSelected(button === selected)
         }
     }
+
+    func finishEditingNote() { notes.finishEditing() }
+
+    func saveNotesForTermination() -> Bool { notes.saveForTermination() }
 
     func updateFileDrop(_ sender: any NSDraggingInfo, isOverIsland: Bool) -> NSDragOperation {
         guard isOverIsland, sender.draggingSourceOperationMask.contains(.copy),

@@ -1,4 +1,6 @@
 import AppKit
+import Darwin
+import Dispatch
 
 @main
 struct JSLand {
@@ -155,21 +157,60 @@ private final class IslandView: NSView {
 }
 
 @MainActor
+private final class IslandPanel: NSPanel {
+    var isEditingNote = false
+    var onCancelNoteEditing: (() -> Void)?
+
+    override var canBecomeKey: Bool { isEditingNote }
+
+    override func sendEvent(_ event: NSEvent) {
+        if isEditingNote, event.type == .keyDown, event.keyCode == 53,
+           (firstResponder as? NSTextView)?.hasMarkedText() != true {
+            onCancelNoteEditing?()
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard isEditingNote, let editor = firstResponder as? NSTextView,
+              event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command else {
+            return super.performKeyEquivalent(with: event)
+        }
+
+        switch event.charactersIgnoringModifiers {
+        case "c": editor.copy(nil)
+        case "x": editor.cut(nil)
+        case "v": editor.paste(nil)
+        case "a": editor.selectAll(nil)
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+}
+
+@MainActor
 private final class IslandController: NSObject, NSApplicationDelegate {
-    private let panel = NSPanel(
+    private let panel = IslandPanel(
         contentRect: .zero,
         styleMask: [.borderless, .nonactivatingPanel],
         backing: .buffered,
         defer: false
     )
     private let content = IslandView()
-    private let features = IslandFeatureView()
+    private let features: IslandFeatureView
     private lazy var featureTop = features.topAnchor.constraint(equalTo: content.topAnchor)
     private lazy var featureWidth = features.widthAnchor.constraint(equalToConstant: IslandPlacement.minimumWidth - 44)
     private var hoverTimer: Timer?
     private var animationTimer: Timer?
     private var transition: IslandTransition?
     private var wantsIsland = false
+    private var quitSignals: [DispatchSourceSignal] = []
+
+    init(features: IslandFeatureView = IslandFeatureView()) {
+        self.features = features
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel.title = "jsland"
@@ -178,6 +219,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isMovable = false
+        panel.animationBehavior = .none
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         if #available(macOS 13.0, *) {
@@ -188,6 +230,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         content.fileDropTarget = features
         content.registerForDraggedTypes([.fileURL])
         features.onDragStateChange = { [weak self] in self?.updateVisibility() }
+        features.onNotesEditingChange = { [weak self] editing in self?.updateNoteEditing(editing) }
+        panel.onCancelNoteEditing = { [weak self] in self?.features.finishEditingNote() }
         panel.contentView = content
 
         features.alphaValue = 0
@@ -206,6 +250,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         content.menu = menu
         features.menu = menu
 
+        observeQuitSignal(SIGINT)
+        observeQuitSignal(SIGTERM)
         positionIsland()
         // Sampling also works over the menu bar, without a global input monitor.
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -214,9 +260,49 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         hoverTimer?.tolerance = 0.01
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if features.saveNotesForTermination() { return .terminateNow }
+
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Quick Notes couldn’t be saved"
+        alert.informativeText = "Check access to Documents/jsland and try again. Quitting now will discard unsaved changes."
+        alert.addButton(withTitle: "Keep jsland Open")
+        let discard = alert.addButton(withTitle: "Quit Without Saving")
+        discard.hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         hoverTimer?.invalidate()
         animationTimer?.invalidate()
+        for source in quitSignals { source.cancel() }
+    }
+
+    private func observeQuitSignal(_ number: Int32) {
+        // Route terminal exits through the same save path as Quit jsland.
+        signal(number, SIG_IGN)
+        let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+        source.setEventHandler {
+            MainActor.assumeIsolated { NSApplication.shared.terminate(nil) }
+        }
+        source.resume()
+        quitSignals.append(source)
+    }
+
+    private func updateNoteEditing(_ editing: Bool) {
+        panel.isEditingNote = editing
+        if editing {
+            updateVisibility()
+            panel.makeKey()
+        } else {
+            if panel.isKeyWindow {
+                // Ordering out releases nonactivating key focus back to the previous app.
+                panel.orderOut(nil)
+                panel.orderFrontRegardless()
+            }
+            updateVisibility()
+        }
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -225,7 +311,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
 
     private func updateVisibility() {
         let shouldShow = content.placement.map {
-            features.isDraggingFile || $0.shouldShow(at: NSEvent.mouseLocation, isVisible: wantsIsland)
+            features.isEditingNote || features.isDraggingFile
+                || $0.shouldShow(at: NSEvent.mouseLocation, isVisible: wantsIsland)
         } ?? false
         guard shouldShow != wantsIsland else { return }
         wantsIsland = shouldShow

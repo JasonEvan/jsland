@@ -1,6 +1,6 @@
 # jsland
 
-**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for recent clipboard text and files you want to carry between apps or Spaces.
+**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for recent clipboard text, files you want to carry between apps or Spaces, and quick notes.
 
 ## Features
 
@@ -8,6 +8,7 @@
 | --- | --- |
 | **Clipboard History** | Keeps up to 20 recent, distinct text copies after you opt in. Click a card or its copy icon to put the full text back on the clipboard. |
 | **Shelf** | Holds references to local files. Drop a file from Finder onto the island, switch apps or Spaces, then drag the file from Shelf into the destination. |
+| **Quick Notes** | Write a note or checklist without leaving your current app. Changes save automatically, and pinned notes stay at the top. |
 
 ## Getting started
 
@@ -38,6 +39,12 @@ Clipboard History stores text in memory for the current session. **Clear History
 3. Drag the file from Shelf into an app that accepts file drops.
 
 Shelf does not copy or move the original when you add an item. The original must stay at the same path to be dragged again. Click **×** to remove an item from Shelf without deleting the original. Like Clipboard History, Shelf resets when jsland quits.
+
+### Quick Notes
+
+Open the Quick Notes tab and choose the **New text note** or **New checklist** icon. Add a title and start writing, or add and check off checklist items. Pin an important note to keep it at the top. Click **Done** or press `Esc` to return to the list.
+
+Notes, checkmarks, and pins are saved to `Documents/jsland/notes.json` and survive a restart. If your Documents folder is synced by iCloud Drive, the file may sync with it; jsland does not run its own sync service.
 
 ## Development
 
