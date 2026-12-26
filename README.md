@@ -31,7 +31,7 @@ From the repository root:
 swift run jsland
 ```
 
-Hover near the notch to open the island. On a Mac without a notch, hover near the top center of the display. The tab bar uses icons; hover over one to see its name. To quit, right-click the island and choose **Quit jsland**, or press `Ctrl+C` in the terminal.
+jsland runs as a regular app with a Dock icon. Hover near the notch to open the island. On a Mac without a notch, hover near the top center of the display. The tab bar uses icons; hover over one to see its name. To launch jsland at login, right-click its Dock icon and choose **Options → Open at Login**. To quit, use the Dock icon menu, right-click the island and choose **Quit jsland**, or press `Ctrl+C` in the terminal.
 
 ## Using the island
 
@@ -81,6 +81,12 @@ jsland is a native macOS app built with Swift, AppKit, and Swift Package Manager
 
 ```sh
 swift test
+```
+
+The app icon source is `Sources/jsland/Resources/AppIcon.svg`. Regenerate the `.icns` after changing it with:
+
+```sh
+./scripts/generate-icon.sh
 ```
 
 To build a local `.app`, zip, and DMG:

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A1120"/>
+      <stop offset="0.55" stop-color="#101C31"/>
+      <stop offset="1" stop-color="#1B2A47"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.6"/>
+      <stop offset="0.55" stop-color="#6366F1" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#67E8F9"/>
+      <stop offset="0.5" stop-color="#818CF8"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="46"/>
+    </filter>
+  </defs>
+
+  <rect x="64" y="64" width="896" height="896" rx="208" fill="url(#background)"/>
+  <rect x="68" y="68" width="888" height="888" rx="204" fill="none" stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="8"/>
+
+  <ellipse cx="512" cy="512" rx="390" ry="270" fill="url(#ambient)" filter="url(#softGlow)"/>
+
+  <rect x="146" y="368" width="732" height="288" rx="144" fill="#03060F"/>
+  <rect x="146" y="368" width="732" height="288" rx="144" fill="none" stroke="url(#rim)" stroke-width="16"/>
+  <rect x="176" y="398" width="672" height="228" rx="114" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="6"/>
+
+  <rect x="390" y="468" width="64" height="88" rx="32" fill="#22D3EE"/>
+  <rect x="480" y="436" width="64" height="152" rx="32" fill="#A5B4FC"/>
+  <rect x="570" y="454" width="64" height="116" rx="32" fill="#34D399"/>
+</svg>

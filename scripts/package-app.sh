@@ -28,6 +28,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$EXECUTABLE" "$APP/Contents/MacOS/jsland"
 chmod +x "$APP/Contents/MacOS/jsland"
 
+ICON="$ROOT/Sources/jsland/Resources/AppIcon.icns"
+if [[ ! -f "$ICON" ]]; then
+  echo "App icon not found at $ICON" >&2
+  exit 1
+fi
+cp "$ICON" "$APP/Contents/Resources/AppIcon.icns"
+
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -39,6 +46,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <string>jsland</string>
   <key>CFBundleExecutable</key>
   <string>jsland</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundleIdentifier</key>
   <string>com.jsland.app</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -55,8 +64,6 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <string>public.app-category.developer-tools</string>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
-  <key>LSUIElement</key>
-  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
