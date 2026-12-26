@@ -257,7 +257,8 @@ final class QuickNotesView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
         updateStatus()
     }
 
-    private func addItemRow(_ item: QuickNote.Item) {
+    @discardableResult
+    private func addItemRow(_ item: QuickNote.Item) -> (row: NSStackView, field: NotesTextField) {
         let row = NSStackView()
         row.orientation = .horizontal
         row.spacing = 4
@@ -279,6 +280,7 @@ final class QuickNotesView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
         row.addArrangedSubview(field)
         row.addArrangedSubview(remove)
         content.addArrangedSubview(row)
+        return (row, field)
     }
 
     func controlTextDidChange(_ notification: Notification) {
@@ -310,12 +312,10 @@ final class QuickNotesView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
         guard let id = editingID else { return }
         let item = QuickNote.Item()
         store.update(id) { $0.items.append(item) }
-        addItemRow(item)
-        if let row = content.arrangedSubviews.last as? NSStackView,
-           let field = row.arrangedSubviews.first(where: { $0 is NotesTextField }) {
-            window?.makeFirstResponder(field)
-            scroll.contentView.scrollToVisible(row.frame)
-        }
+        let (row, field) = addItemRow(item)
+        layoutSubtreeIfNeeded()
+        row.scrollToVisible(row.bounds)
+        window?.makeFirstResponder(field)
     }
     @objc private func checkItem(_ sender: NotesButton) {
         guard let id = editingID, let itemID = sender.itemID else { return }
