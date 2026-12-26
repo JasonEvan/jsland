@@ -23,13 +23,6 @@ final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDele
 
         let title = NSTextField(labelWithString: "Clipboard")
         title.font = .systemFont(ofSize: 17, weight: .semibold)
-        let mark = NSImageView()
-        mark.image = clipboardSymbol("doc.on.clipboard", size: 14)
-        mark.contentTintColor = .systemCyan
-        mark.imageScaling = .scaleNone
-        mark.wantsLayer = true
-        mark.layer?.cornerRadius = 8
-        mark.layer?.backgroundColor = NSColor.systemCyan.withAlphaComponent(0.16).cgColor
 
         emptyTitle.font = .systemFont(ofSize: 14, weight: .semibold)
         message.alignment = .center
@@ -74,7 +67,7 @@ final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDele
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
 
-        for view in [mark, title, clearButton, scroll, feedback, count, emptyState] as [NSView] {
+        for view in [title, clearButton, scroll, feedback, count, emptyState] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -83,17 +76,13 @@ final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDele
             emptyState.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            mark.leadingAnchor.constraint(equalTo: leadingAnchor),
-            mark.topAnchor.constraint(equalTo: topAnchor),
-            mark.widthAnchor.constraint(equalToConstant: 26),
-            mark.heightAnchor.constraint(equalTo: mark.widthAnchor),
-            title.leadingAnchor.constraint(equalTo: mark.trailingAnchor, constant: 8),
-            title.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor),
+            title.topAnchor.constraint(equalTo: topAnchor, constant: 3),
             clearButton.trailingAnchor.constraint(equalTo: trailingAnchor),
-            clearButton.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
+            clearButton.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: mark.bottomAnchor, constant: 8),
+            scroll.topAnchor.constraint(equalTo: topAnchor, constant: 34),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -17),
             feedback.leadingAnchor.constraint(equalTo: leadingAnchor),
             feedback.bottomAnchor.constraint(equalTo: bottomAnchor),

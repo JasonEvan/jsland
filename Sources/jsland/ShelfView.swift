@@ -19,13 +19,6 @@ final class ShelfView: NSView, NSTableViewDataSource, NSTableViewDelegate {
 
     init() {
         super.init(frame: .zero)
-        let mark = NSImageView()
-        mark.image = shelfSymbol("tray", size: 14)
-        mark.imageScaling = .scaleNone
-        mark.contentTintColor = .systemCyan
-        mark.wantsLayer = true
-        mark.layer?.cornerRadius = 8
-        mark.layer?.backgroundColor = NSColor.systemCyan.withAlphaComponent(0.16).cgColor
         let title = NSTextField(labelWithString: "Shelf")
         title.font = .systemFont(ofSize: 17, weight: .semibold)
         status.font = .systemFont(ofSize: 11)
@@ -68,18 +61,14 @@ final class ShelfView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         dropPrompt.translatesAutoresizingMaskIntoConstraints = false
         dropZone.addSubview(dropPrompt)
 
-        for view in [mark, title, scroll, dropZone, status, count] as [NSView] {
+        for view in [title, scroll, dropZone, status, count] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            mark.topAnchor.constraint(equalTo: topAnchor),
-            mark.leadingAnchor.constraint(equalTo: leadingAnchor),
-            mark.widthAnchor.constraint(equalToConstant: 26),
-            mark.heightAnchor.constraint(equalTo: mark.widthAnchor),
-            title.leadingAnchor.constraint(equalTo: mark.trailingAnchor, constant: 8),
-            title.centerYAnchor.constraint(equalTo: mark.centerYAnchor),
-            scroll.topAnchor.constraint(equalTo: mark.bottomAnchor, constant: 8),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor),
+            title.topAnchor.constraint(equalTo: topAnchor, constant: 3),
+            scroll.topAnchor.constraint(equalTo: topAnchor, constant: 34),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -17),
