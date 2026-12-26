@@ -131,3 +131,84 @@ private func makeDockerFixtureDirectory() throws -> URL {
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }
+
+@Test func dockerCommandBuilderBuildsSafeActionAndLogArguments() {
+    #expect(DockerCommandBuilder.actionArguments(.start, containerID: "abc123") == ["start", "abc123"])
+    #expect(DockerCommandBuilder.actionArguments(.stop, containerID: "abc123") == ["stop", "-t", "5", "abc123"])
+    #expect(DockerCommandBuilder.actionArguments(.restart, containerID: "abc123") == ["restart", "-t", "5", "abc123"])
+    #expect(DockerCommandBuilder.actionArguments(.unpause, containerID: "abc123") == ["unpause", "abc123"])
+    #expect(DockerCommandBuilder.logsArguments(containerID: "abc123") == ["logs", "--tail", "200", "abc123"])
+    #expect(DockerCommandBuilder.actionArguments(.start, containerID: "--help") == nil)
+    #expect(DockerCommandBuilder.actionArguments(.start, containerID: "abc;rm") == nil)
+    #expect(DockerCommandBuilder.actionArguments(.start, containerID: "has space") == nil)
+    #expect(DockerCommandBuilder.actionArguments(.start, containerID: "") == nil)
+    #expect(DockerCommandBuilder.logsArguments(containerID: "-bad") == nil)
+}
+
+@Test func dockerParserCleansLogsAndCapsTail() {
+    let colored = "\u{001B}[31mred\u{001B}[0m line\r\nnext"
+    #expect(DockerParser.cleanLogs(colored) == "red line\nnext")
+    let many = (1...205).map { "line \($0)" }.joined(separator: "\n")
+    let cleaned = DockerParser.cleanLogs(many)
+    let lines = cleaned.components(separatedBy: "\n")
+    #expect(lines.count == 200)
+    #expect(lines.first == "line 6")
+    #expect(lines.last == "line 205")
+    #expect(DockerParser.cleanLogs(" \n\n") == "")
+}
+
+@MainActor
+@Test func dockerCLIPerformsActionsAndReturnsConciseErrors() async throws {
+    let directory = try makeDockerFixtureDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let script = directory.appendingPathComponent("actions")
+    try """
+    #!/bin/sh
+    printf '%s\\n' "$*" >> "$0.args"
+    if [ "$1" = "stop" ] && [ "$4" = "fail" ]; then
+      echo "Error response from daemon: No such container: fail" >&2
+      exit 1
+    fi
+    exit 0
+    """.write(to: script, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+    let cli = DockerCLI(executablePath: script.path)
+
+    #expect(await cli.perform(.start, containerID: "abc123") == .ok())
+    #expect(await cli.perform(.stop, containerID: "abc123") == .ok())
+    let failed = await cli.perform(.stop, containerID: "fail")
+    #expect(!failed.success)
+    #expect(failed.message?.contains("No such container") == true)
+    let invalid = await cli.perform(.start, containerID: "--help")
+    #expect(!invalid.success && invalid.message == "Invalid container")
+
+    let invocations = try String(contentsOfFile: script.path + ".args", encoding: .utf8)
+    #expect(invocations.contains("start abc123"))
+    #expect(invocations.contains("stop -t 5 abc123"))
+    #expect(invocations.contains("stop -t 5 fail"))
+}
+
+@MainActor
+@Test func dockerCLILoadsAndCleansLogsWithFailures() async throws {
+    let directory = try makeDockerFixtureDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let script = directory.appendingPathComponent("logs")
+    try """
+    #!/bin/sh
+    if [ "$4" = "missing" ]; then
+      echo "Error response from daemon: No such container: missing" >&2
+      exit 1
+    fi
+    printf '\\033[31mfirst\\033[0m\\nsecond\\n'
+    exit 0
+    """.write(to: script, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+    let cli = DockerCLI(executablePath: script.path)
+
+    let logs = await cli.logs(containerID: "abc123")
+    #expect(logs.success)
+    #expect(logs.text == "first\nsecond")
+    let missing = await cli.logs(containerID: "missing")
+    #expect(!missing.success)
+    #expect(missing.message?.contains("No such container") == true)
+}

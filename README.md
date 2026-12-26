@@ -10,7 +10,7 @@
 | **Shelf** | Holds references to local files. Drop a file from Finder onto the island, switch apps or Spaces, then drag the file from Shelf into the destination. |
 | **Quick Notes** | Write a note or checklist without leaving your current app. Changes save automatically, and pinned notes stay at the top. |
 | **Timer & Pomodoro** | Run a countdown, stopwatch, or repeating focus and break timer, with progress next to the notch even when the island is closed. |
-| **Docker Monitor** | Check running and stopped containers, their CPU and memory use, and short details without opening a terminal. Read-only and automatically refreshed while the tab is open. |
+| **Docker Monitor** | Check running and stopped containers, their CPU and memory use, start/stop/restart them, and read recent logs without opening a terminal. Automatically refreshed while the tab is open. |
 | **Local Server** | Automatically finds HTTP servers listening on localhost and opens them in your browser with one click. |
 
 ## Getting started
@@ -57,9 +57,9 @@ Switching tabs or closing the island does not stop the timer. Starting another m
 
 ### Docker Monitor
 
-Open the **Docker** tab to see the current Docker context's containers. Running containers show CPU and memory use; click a container for its image, published ports, state, and memory usage and limit. The list refreshes every few seconds while the tab is open and stops polling when you leave the tab or close the island.
+Open the **Docker** tab to see the current Docker context's containers. Running containers show CPU and memory use; click a container for its image, published ports, state, memory usage and limit, and recent logs. From the detail view you can start, stop, or restart the container; stopping and restarting ask for inline confirmation first. Logs are fetched on demand and show the last 200 lines.
 
-This first version is read-only: manage containers from Docker Desktop or the CLI. If the Docker CLI is missing or Docker Engine is unreachable, the tab explains which one is unavailable. No Docker credentials or container data are stored by jsland.
+The list refreshes every few seconds while the tab is open and stops polling when you leave the tab or close the island. Polling pauses during an action, then refreshes immediately when it finishes. If the Docker CLI is missing or Docker Engine is unreachable, the tab explains which one is unavailable. jsland does not delete containers, volumes, or images, and no Docker credentials or container data are stored by jsland.
 
 ### Local Server
 

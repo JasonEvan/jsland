@@ -41,6 +41,54 @@ struct DockerPort: Equatable, Hashable {
     let hostIP: String?
 }
 
+enum DockerContainerAction: String, Equatable, Hashable, Sendable {
+    case start, stop, restart, unpause
+
+    var title: String {
+        switch self {
+        case .start: return "Start"
+        case .stop: return "Stop"
+        case .restart: return "Restart"
+        case .unpause: return "Resume"
+        }
+    }
+
+    var progressText: String {
+        switch self {
+        case .start: return "Starting…"
+        case .stop: return "Stopping…"
+        case .restart: return "Restarting…"
+        case .unpause: return "Resuming…"
+        }
+    }
+
+    var completedText: String {
+        switch self {
+        case .start: return "Started"
+        case .stop: return "Stopped"
+        case .restart: return "Restarted"
+        case .unpause: return "Resumed"
+        }
+    }
+}
+
+struct DockerActionResult: Equatable, Sendable {
+    let success: Bool
+    let message: String?
+
+    static func ok() -> DockerActionResult { DockerActionResult(success: true, message: nil) }
+    static func failure(_ message: String) -> DockerActionResult { DockerActionResult(success: false, message: message) }
+}
+
+struct DockerLogsResult: Equatable, Sendable {
+    let success: Bool
+    let text: String
+    let message: String?
+
+    static func ok(_ text: String) -> DockerLogsResult { DockerLogsResult(success: true, text: text, message: nil) }
+    static func failure(_ message: String) -> DockerLogsResult { DockerLogsResult(success: false, text: "", message: message) }
+}
+
 struct DockerContainer: Equatable, Identifiable {
     let id: String
     let name: String
@@ -71,6 +119,18 @@ struct DockerSnapshot: Equatable {
 @MainActor
 protocol DockerMonitoring: AnyObject {
     func load() async -> DockerSnapshot
+    func perform(_ action: DockerContainerAction, containerID: String) async -> DockerActionResult
+    func logs(containerID: String) async -> DockerLogsResult
+}
+
+extension DockerMonitoring {
+    func perform(_ action: DockerContainerAction, containerID: String) async -> DockerActionResult {
+        .failure("Docker actions are unavailable")
+    }
+
+    func logs(containerID: String) async -> DockerLogsResult {
+        .failure("Docker logs are unavailable")
+    }
 }
 
 struct DockerCommandResult: Sendable {
@@ -113,6 +173,35 @@ final class DockerCLI: DockerMonitoring {
             ? DockerParser.applyStats(stats.stdout, to: containers)
             : containers
         return DockerSnapshot(status: .ready, containers: merged)
+    }
+
+    func perform(_ action: DockerContainerAction, containerID: String) async -> DockerActionResult {
+        guard let arguments = DockerCommandBuilder.actionArguments(action, containerID: containerID) else {
+            return .failure("Invalid container")
+        }
+        guard let executable = resolvedExecutable() else {
+            return .failure("Docker CLI not found")
+        }
+        let result = await Self.run(executable: executable, arguments: arguments)
+        guard result.exitCode == 0 else {
+            return .failure(Self.conciseError(result, fallback: "\(action.title) failed"))
+        }
+        return .ok()
+    }
+
+    func logs(containerID: String) async -> DockerLogsResult {
+        guard let arguments = DockerCommandBuilder.logsArguments(containerID: containerID) else {
+            return .failure("Invalid container")
+        }
+        guard let executable = resolvedExecutable() else {
+            return .failure("Docker CLI not found")
+        }
+        let result = await Self.run(executable: executable, arguments: arguments)
+        guard result.exitCode == 0 else {
+            return .failure(Self.conciseError(result, fallback: "Couldn’t read logs"))
+        }
+        let output = result.stdout + "\n" + result.stderr
+        return .ok(DockerParser.cleanLogs(output))
     }
 
     private func resolvedExecutable() -> String? {
@@ -165,6 +254,29 @@ final class DockerCLI: DockerMonitoring {
         }.value
     }
 
+    private nonisolated static func conciseError(_ result: DockerCommandResult, fallback: String) -> String {
+        let output = (result.stderr + "\n" + result.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = output.lowercased()
+        let daemonMarkers = [
+            "cannot connect to the docker daemon",
+            "error during connect",
+            "failed to connect to the docker api",
+            "is the docker daemon running",
+            "connection refused",
+            "pipe/docker",
+            "docker engine",
+            "dial unix",
+        ]
+        if daemonMarkers.contains(where: lower.contains) {
+            return "Docker Engine unavailable"
+        }
+        if lower.contains("command not found") {
+            return "Docker CLI not found"
+        }
+        let firstLine = output.split(whereSeparator: \.isNewline).first.map(String.init) ?? fallback
+        return String(firstLine.prefix(160))
+    }
+
     private nonisolated static func failureSnapshot(from result: DockerCommandResult) -> DockerSnapshot {
         let output = (result.stderr + "\n" + result.stdout).trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = output.lowercased()
@@ -187,6 +299,30 @@ final class DockerCLI: DockerMonitoring {
         let firstLine = output.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Docker command failed"
         let message = String(firstLine.prefix(160))
         return DockerSnapshot(status: .failed(message), containers: [])
+    }
+}
+
+enum DockerCommandBuilder {
+    nonisolated static func actionArguments(_ action: DockerContainerAction, containerID: String) -> [String]? {
+        guard isSafe(containerID) else { return nil }
+        var arguments = [action.rawValue]
+        if action == .stop || action == .restart {
+            arguments += ["-t", "5"]
+        }
+        arguments.append(containerID)
+        return arguments
+    }
+
+    nonisolated static func logsArguments(containerID: String) -> [String]? {
+        guard isSafe(containerID) else { return nil }
+        return ["logs", "--tail", "200", containerID]
+    }
+
+    private nonisolated static func isSafe(_ containerID: String) -> Bool {
+        guard !containerID.isEmpty, containerID.count <= 128, !containerID.hasPrefix("-") else { return false }
+        return containerID.allSatisfy { character in
+            character.isASCII && (character.isLetter || character.isNumber || character == "_" || character == "." || character == "-")
+        }
     }
 }
 
@@ -300,6 +436,19 @@ enum DockerParser {
             updated.memoryLimit = match.memoryLimit
             return updated
         }
+    }
+
+    nonisolated static func cleanLogs(_ output: String, maxLines: Int = 200, maxCharacters: Int = 16_000) -> String {
+        var text = output.replacingOccurrences(of: "\r\n", with: "\n")
+        text = text.replacingOccurrences(of: "\u{001B}\\[[0-9;?]*[ -/]*[@-~]", with: "", options: .regularExpression)
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        var tail = lines.suffix(maxLines).joined(separator: "\n")
+        tail = tail.trimmingCharacters(in: .newlines)
+        if tail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "" }
+        if tail.count > maxCharacters {
+            tail = String(tail.suffix(maxCharacters))
+        }
+        return tail
     }
 
     private nonisolated static func matches(_ container: DockerContainer, statsID: String, statsName: String) -> Bool {
