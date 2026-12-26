@@ -2,8 +2,6 @@ import AppKit
 
 @MainActor
 final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDelegate {
-    nonisolated static let preferredHeight: CGFloat = 149
-
     private let history: ClipboardHistory
     private let table = ClipboardTable()
     private let scroll = NSScrollView()
@@ -106,7 +104,7 @@ final class ClipboardHistoryView: NSView, NSTableViewDataSource, NSTableViewDele
             emptyState.leadingAnchor.constraint(equalTo: leadingAnchor),
             emptyState.trailingAnchor.constraint(equalTo: trailingAnchor),
             emptyTitle.centerXAnchor.constraint(equalTo: emptyState.centerXAnchor),
-            emptyTitle.topAnchor.constraint(equalTo: emptyState.topAnchor, constant: 14),
+            emptyTitle.topAnchor.constraint(equalTo: emptyState.topAnchor, constant: 8),
             message.leadingAnchor.constraint(equalTo: emptyState.leadingAnchor, constant: 5),
             message.trailingAnchor.constraint(equalTo: emptyState.trailingAnchor, constant: -5),
             message.topAnchor.constraint(equalTo: emptyTitle.bottomAnchor, constant: 5),

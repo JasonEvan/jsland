@@ -3,8 +3,7 @@ import QuartzCore
 
 @MainActor
 final class IslandFeatureView: NSView {
-    private nonisolated static let tabBarHeight: CGFloat = 32
-    nonisolated static let preferredHeight = ClipboardHistoryView.preferredHeight + tabBarHeight
+    nonisolated static let preferredHeight: CGFloat = 118
 
     private let tabBar = NSStackView()
     private let pages = NSTabView()
@@ -59,7 +58,7 @@ final class IslandFeatureView: NSView {
             tabBar.centerXAnchor.constraint(equalTo: centerXAnchor),
             tabBar.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor),
             tabBar.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
-            pages.topAnchor.constraint(equalTo: topAnchor, constant: Self.tabBarHeight),
+            pages.topAnchor.constraint(equalTo: topAnchor),
             pages.leadingAnchor.constraint(equalTo: leadingAnchor),
             pages.trailingAnchor.constraint(equalTo: trailingAnchor),
             pages.bottomAnchor.constraint(equalTo: bottomAnchor),

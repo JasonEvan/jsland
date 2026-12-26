@@ -15,23 +15,26 @@ struct JSLand {
 }
 
 struct IslandPlacement {
-    static let bodyHeight = IslandFeatureView.preferredHeight + 35
+    static let bodyHeight = IslandFeatureView.preferredHeight + 27
+    static let minimumWidth: CGFloat = 460
     let frame: CGRect
     let notchHeight: CGFloat
     private let collapsedSize: CGSize
     private let activationArea: CGRect
     private let retentionArea: CGRect
 
-    // Keep the settled outline centered inside room for the horizontal bounce.
-    var panelFrame: CGRect { frame.insetBy(dx: -20, dy: 0) }
+    // Keep the extra width from the opening bounce inside the window.
+    var panelFrame: CGRect {
+        let padding = max(20, ceil((frame.width - collapsedSize.width) * 0.06))
+        return frame.insetBy(dx: -padding, dy: 0)
+    }
 
     init(screenFrame: CGRect, visibleFrame: CGRect, notchHeight: CGFloat, notchWidth: CGFloat?) {
         self.notchHeight = notchHeight
         let notchWidth = notchWidth ?? 180
-        let minimumWidth: CGFloat = 312
-        let width = notchHeight > 0 ? max(minimumWidth, notchWidth + 156) : minimumWidth
+        let width = notchHeight > 0 ? max(Self.minimumWidth, notchWidth + 276) : Self.minimumWidth
         collapsedSize = notchHeight > 0 ? CGSize(width: notchWidth, height: notchHeight) : CGSize(width: 120, height: 28)
-        let triggerWidth = notchHeight > 0 ? width : 204
+        let triggerWidth = notchHeight > 0 ? max(312, notchWidth + 156) : 204
         let top = notchHeight > 0 ? screenFrame.maxY : visibleFrame.maxY - 8
         let bodyTop = top - notchHeight
         let body = CGRect(
@@ -162,7 +165,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
     private let content = IslandView()
     private let features = IslandFeatureView()
     private lazy var featureTop = features.topAnchor.constraint(equalTo: content.topAnchor)
-    private lazy var featureWidth = features.widthAnchor.constraint(equalToConstant: 268)
+    private lazy var featureWidth = features.widthAnchor.constraint(equalToConstant: IslandPlacement.minimumWidth - 44)
     private var hoverTimer: Timer?
     private var animationTimer: Timer?
     private var transition: IslandTransition?
