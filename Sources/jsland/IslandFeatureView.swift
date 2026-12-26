@@ -10,25 +10,32 @@ final class IslandFeatureView: NSView {
     private let hint = IslandTabHint()
     private let shelf = ShelfView()
     private let notes: QuickNotesView
+    private let timers: IslandTimerView
+    let timerStore: IslandTimerStore
     private weak var hoveredTab: IslandTabButton?
     private weak var shelfTab: IslandTabButton?
     var onDragStateChange: (() -> Void)?
-    var onNotesEditingChange: ((Bool) -> Void)?
+    var onTextEditingChange: ((Bool) -> Void)?
     var isDraggingFile: Bool { shelf.isDragging }
-    var isEditingNote: Bool { notes.isEditing }
+    var isEditingText: Bool { notes.isEditing || timers.isEditingDuration }
 
-    init(pasteboard: NSPasteboard = .general, notesStore: QuickNotesStore = QuickNotesStore()) {
+    init(pasteboard: NSPasteboard = .general, notesStore: QuickNotesStore = QuickNotesStore(),
+         timerStore: IslandTimerStore = IslandTimerStore()) {
         notes = QuickNotesView(store: notesStore)
+        timers = IslandTimerView(store: timerStore)
+        self.timerStore = timerStore
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
 
         let clipboard = ClipboardHistoryView(pasteboard: pasteboard)
         shelf.onDragStateChange = { [weak self] in self?.onDragStateChange?() }
-        notes.onEditingChange = { [weak self] editing in self?.onNotesEditingChange?(editing) }
+        notes.onEditingChange = { [weak self] editing in self?.onTextEditingChange?(editing) }
+        timers.onEditingChange = { [weak self] editing in self?.onTextEditingChange?(editing) }
         let features: [(title: String, symbol: String, view: NSView)] = [
             ("Clipboard", "doc.on.clipboard", clipboard),
             ("Shelf", "tray", shelf),
             ("Quick Notes", "note.text", notes),
+            ("Timer", "timer", timers),
         ]
 
         pages.tabViewType = .noTabsNoBorder
@@ -77,16 +84,24 @@ final class IslandFeatureView: NSView {
     @objc private func selectTab(_ selected: IslandTabButton) {
         let destination = pages.tabViewItem(at: selected.tag)
         if destination !== pages.selectedTabViewItem {
-            if notes.isEditing { notes.finishEditing() }
+            finishTextEditing()
             pages.selectTabViewItem(destination)
             if destination.view === notes { notes.showNotes() }
+            refreshTimer()
         }
         for case let button as IslandTabButton in tabBar.arrangedSubviews {
             button.setSelected(button === selected)
         }
     }
 
-    func finishEditingNote() { notes.finishEditing() }
+    func finishTextEditing() {
+        if notes.isEditing { notes.finishEditing() }
+        if timers.isEditingDuration { timers.finishEditingDuration() }
+    }
+
+    func refreshTimer() {
+        if pages.selectedTabViewItem?.view === timers { timers.refresh() }
+    }
 
     func saveNotesForTermination() -> Bool { notes.saveForTermination() }
 

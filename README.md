@@ -1,6 +1,6 @@
 # jsland
 
-**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for recent clipboard text, files you want to carry between apps or Spaces, and quick notes.
+**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for clipboard history, files, quick notes, and timers.
 
 ## Features
 
@@ -9,6 +9,7 @@
 | **Clipboard History** | Keeps up to 20 recent, distinct text copies after you opt in. Click a card or its copy icon to put the full text back on the clipboard. |
 | **Shelf** | Holds references to local files. Drop a file from Finder onto the island, switch apps or Spaces, then drag the file from Shelf into the destination. |
 | **Quick Notes** | Write a note or checklist without leaving your current app. Changes save automatically, and pinned notes stay at the top. |
+| **Timer & Pomodoro** | Run a countdown, stopwatch, or repeating focus and break timer, with progress next to the notch even when the island is closed. |
 
 ## Getting started
 
@@ -45,6 +46,12 @@ Shelf does not copy or move the original when you add an item. The original must
 Open the Quick Notes tab and choose the **New text note** or **New checklist** icon. Add a title and start writing, or add and check off checklist items. Pin an important note to keep it at the top. Click **Done** or press `Esc` to return to the list.
 
 Notes, checkmarks, and pins are saved to `Documents/jsland/notes.json` and survive a restart. If your Documents folder is synced by iCloud Drive, the file may sync with it; jsland does not run its own sync service.
+
+### Timer & Pomodoro
+
+Open the **Timer** tab and choose **Countdown**, **Stopwatch**, or **Pomodoro**. Set a countdown duration or adjust the default 25-minute focus and 5-minute break. Use the play, pause, and reset controls to manage the session.
+
+Switching tabs or closing the island does not stop the timer. Starting another mode pauses the previous one. Countdown and Pomodoro show remaining progress beside the notch; a dot indicates a running stopwatch. Timers catch up after sleep but do not persist after jsland quits. System notifications require a bundled app and macOS permission; `swift run` still shows completion beside the notch.
 
 ## Development
 

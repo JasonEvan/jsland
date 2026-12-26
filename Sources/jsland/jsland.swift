@@ -158,22 +158,22 @@ private final class IslandView: NSView {
 
 @MainActor
 private final class IslandPanel: NSPanel {
-    var isEditingNote = false
-    var onCancelNoteEditing: (() -> Void)?
+    var isEditingText = false
+    var onCancelTextEditing: (() -> Void)?
 
-    override var canBecomeKey: Bool { isEditingNote }
+    override var canBecomeKey: Bool { isEditingText }
 
     override func sendEvent(_ event: NSEvent) {
-        if isEditingNote, event.type == .keyDown, event.keyCode == 53,
+        if isEditingText, event.type == .keyDown, event.keyCode == 53,
            (firstResponder as? NSTextView)?.hasMarkedText() != true {
-            onCancelNoteEditing?()
+            onCancelTextEditing?()
             return
         }
         super.sendEvent(event)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard isEditingNote, let editor = firstResponder as? NSTextView,
+        guard isEditingText, let editor = firstResponder as? NSTextView,
               event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command else {
             return super.performKeyEquivalent(with: event)
         }
@@ -197,12 +197,22 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         backing: .buffered,
         defer: false
     )
+    private let timerPanel = NSPanel(
+        contentRect: .zero,
+        styleMask: [.borderless, .nonactivatingPanel],
+        backing: .buffered,
+        defer: false
+    )
+    private let timerIndicator = IslandTimerIndicatorView()
+    private let timerNotifications = IslandTimerNotifications()
     private let content = IslandView()
     private let features: IslandFeatureView
     private lazy var featureTop = features.topAnchor.constraint(equalTo: content.topAnchor)
     private lazy var featureWidth = features.widthAnchor.constraint(equalToConstant: IslandPlacement.minimumWidth - 44)
     private var hoverTimer: Timer?
     private var animationTimer: Timer?
+    private var timerTick: Timer?
+    private var wakeObserver: NSObjectProtocol?
     private var transition: IslandTransition?
     private var wantsIsland = false
     private var quitSignals: [DispatchSourceSignal] = []
@@ -213,25 +223,19 @@ private final class IslandController: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panel.title = "jsland"
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.isMovable = false
-        panel.animationBehavior = .none
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        if #available(macOS 13.0, *) {
-            panel.collectionBehavior.insert(.canJoinAllApplications)
-        }
+        configureOverlay(panel, title: "jsland", level: .statusBar)
+        configureOverlay(timerPanel, title: "jsland Timer Indicator",
+                         level: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1))
+        timerPanel.ignoresMouseEvents = true
+        timerIndicator.wantsLayer = true
+        timerPanel.contentView = timerIndicator
 
         content.wantsLayer = true
         content.fileDropTarget = features
         content.registerForDraggedTypes([.fileURL])
         features.onDragStateChange = { [weak self] in self?.updateVisibility() }
-        features.onNotesEditingChange = { [weak self] editing in self?.updateNoteEditing(editing) }
-        panel.onCancelNoteEditing = { [weak self] in self?.features.finishEditingNote() }
+        features.onTextEditingChange = { [weak self] editing in self?.updateTextEditing(editing) }
+        panel.onCancelTextEditing = { [weak self] in self?.features.finishTextEditing() }
         panel.contentView = content
 
         features.alphaValue = 0
@@ -252,12 +256,28 @@ private final class IslandController: NSObject, NSApplicationDelegate {
 
         observeQuitSignal(SIGINT)
         observeQuitSignal(SIGTERM)
+        observeTimers()
         positionIsland()
         // Sampling also works over the menu bar, without a global input monitor.
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateVisibility() }
         }
         hoverTimer?.tolerance = 0.01
+    }
+
+    private func configureOverlay(_ window: NSPanel, title: String, level: NSWindow.Level) {
+        window.title = title
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = false
+        window.hidesOnDeactivate = false
+        window.isMovable = false
+        window.animationBehavior = .none
+        window.level = level
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        if #available(macOS 13.0, *) {
+            window.collectionBehavior.insert(.canJoinAllApplications)
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -276,6 +296,8 @@ private final class IslandController: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         hoverTimer?.invalidate()
         animationTimer?.invalidate()
+        timerTick?.invalidate()
+        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         for source in quitSignals { source.cancel() }
     }
 
@@ -290,8 +312,44 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         quitSignals.append(source)
     }
 
-    private func updateNoteEditing(_ editing: Bool) {
-        panel.isEditingNote = editing
+    private func observeTimers() {
+        features.timerStore.onChange = { [weak self] in self?.updateTimerPresentation() }
+        features.timerStore.onEvent = { [weak self] event in self?.timerNotifications.deliver(event) }
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.features.timerStore.refresh() }
+        }
+    }
+
+    private func updateTimerPresentation() {
+        let timers = features.timerStore
+        if timers.activeMode != nil { timerNotifications.requestPermissionIfNeeded() }
+        if timers.needsTicks {
+            if timerTick == nil {
+                let tick = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.features.timerStore.refresh() }
+                }
+                tick.tolerance = 0.01
+                RunLoop.main.add(tick, forMode: .common)
+                timerTick = tick
+            }
+        } else {
+            timerTick?.invalidate()
+            timerTick = nil
+        }
+
+        if panel.isVisible { features.refreshTimer() }
+        timerIndicator.indicator = content.placement == nil ? nil : timers.indicator
+        if timerIndicator.indicator != nil {
+            if !timerPanel.isVisible { timerPanel.orderFrontRegardless() }
+        } else if timerPanel.isVisible {
+            timerPanel.orderOut(nil)
+        }
+    }
+
+    private func updateTextEditing(_ editing: Bool) {
+        panel.isEditingText = editing
         if editing {
             updateVisibility()
             panel.makeKey()
@@ -311,12 +369,13 @@ private final class IslandController: NSObject, NSApplicationDelegate {
 
     private func updateVisibility() {
         let shouldShow = content.placement.map {
-            features.isEditingNote || features.isDraggingFile
+            features.isEditingText || features.isDraggingFile
                 || $0.shouldShow(at: NSEvent.mouseLocation, isVisible: wantsIsland)
         } ?? false
         guard shouldShow != wantsIsland else { return }
         wantsIsland = shouldShow
         let target: CGFloat = shouldShow ? 1 : 0
+        if shouldShow { features.refreshTimer() }
         guard content.expansion != target, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             finishTransition(at: target)
             return
@@ -370,6 +429,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
             content.placement = nil
             wantsIsland = false
             finishTransition(at: 0)
+            updateTimerPresentation()
             return
         }
 
@@ -386,6 +446,9 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         featureTop.constant = placement.notchHeight + 12
         featureWidth.constant = placement.frame.width - 44
         panel.setFrame(placement.panelFrame, display: true)
+        timerPanel.setFrame(IslandTimerIndicatorView.screenFrame(for: screen, notchHeight: placement.notchHeight,
+                                                               notchWidth: notchWidth), display: true)
+        updateTimerPresentation()
         updateVisibility()
     }
 }
