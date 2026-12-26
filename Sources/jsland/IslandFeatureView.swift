@@ -11,7 +11,9 @@ final class IslandFeatureView: NSView {
     private let shelf = ShelfView()
     private let notes: QuickNotesView
     private let timers: IslandTimerView
+    private let docker: DockerMonitorView
     let timerStore: IslandTimerStore
+    private var panelVisible = false
     private weak var hoveredTab: IslandTabButton?
     private weak var shelfTab: IslandTabButton?
     var onDragStateChange: (() -> Void)?
@@ -20,9 +22,11 @@ final class IslandFeatureView: NSView {
     var isEditingText: Bool { notes.isEditing || timers.isEditingDuration }
 
     init(pasteboard: NSPasteboard = .general, notesStore: QuickNotesStore = QuickNotesStore(),
-         timerStore: IslandTimerStore = IslandTimerStore()) {
+         timerStore: IslandTimerStore = IslandTimerStore(),
+         dockerClient: any DockerMonitoring = DockerCLI()) {
         notes = QuickNotesView(store: notesStore)
         timers = IslandTimerView(store: timerStore)
+        docker = DockerMonitorView(client: dockerClient)
         self.timerStore = timerStore
         super.init(frame: .zero)
         appearance = NSAppearance(named: .darkAqua)
@@ -36,6 +40,7 @@ final class IslandFeatureView: NSView {
             ("Shelf", "tray", shelf),
             ("Quick Notes", "note.text", notes),
             ("Timer", "timer", timers),
+            ("Docker", "shippingbox", docker),
         ]
 
         pages.tabViewType = .noTabsNoBorder
@@ -88,10 +93,21 @@ final class IslandFeatureView: NSView {
             pages.selectTabViewItem(destination)
             if destination.view === notes { notes.showNotes() }
             refreshTimer()
+            updateDockerActivity()
         }
         for case let button as IslandTabButton in tabBar.arrangedSubviews {
             button.setSelected(button === selected)
         }
+    }
+
+    func setPanelVisible(_ visible: Bool) {
+        guard panelVisible != visible else { return }
+        panelVisible = visible
+        updateDockerActivity()
+    }
+
+    private func updateDockerActivity() {
+        docker.setActive(panelVisible && pages.selectedTabViewItem?.view === docker)
     }
 
     func finishTextEditing() {

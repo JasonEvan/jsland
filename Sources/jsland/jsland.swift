@@ -297,6 +297,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         hoverTimer?.invalidate()
         animationTimer?.invalidate()
         timerTick?.invalidate()
+        features.setPanelVisible(false)
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         for source in quitSignals { source.cancel() }
     }
@@ -374,6 +375,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         } ?? false
         guard shouldShow != wantsIsland else { return }
         wantsIsland = shouldShow
+        features.setPanelVisible(shouldShow)
         let target: CGFloat = shouldShow ? 1 : 0
         if shouldShow { features.refreshTimer() }
         guard content.expansion != target, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
@@ -428,6 +430,7 @@ private final class IslandController: NSObject, NSApplicationDelegate {
         guard let screen = screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? screens.first else {
             content.placement = nil
             wantsIsland = false
+            features.setPanelVisible(false)
             finishTransition(at: 0)
             updateTimerPresentation()
             return

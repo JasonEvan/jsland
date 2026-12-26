@@ -1,6 +1,6 @@
 # jsland
 
-**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for clipboard history, files, quick notes, and timers.
+**A Dynamic Island–style workspace for your Mac.** Move your pointer toward the notch to reveal a compact panel for clipboard history, files, quick notes, timers, and Docker containers.
 
 ## Features
 
@@ -10,6 +10,7 @@
 | **Shelf** | Holds references to local files. Drop a file from Finder onto the island, switch apps or Spaces, then drag the file from Shelf into the destination. |
 | **Quick Notes** | Write a note or checklist without leaving your current app. Changes save automatically, and pinned notes stay at the top. |
 | **Timer & Pomodoro** | Run a countdown, stopwatch, or repeating focus and break timer, with progress next to the notch even when the island is closed. |
+| **Docker Monitor** | Check running and stopped containers, their CPU and memory use, and short details without opening a terminal. Read-only and automatically refreshed while the tab is open. |
 
 ## Getting started
 
@@ -52,6 +53,12 @@ Notes, checkmarks, and pins are saved to `Documents/jsland/notes.json` and survi
 Open the **Timer** tab and choose **Countdown**, **Stopwatch**, or **Pomodoro**. Set a countdown duration or adjust the default 25-minute focus and 5-minute break. Use the play, pause, and reset controls to manage the session.
 
 Switching tabs or closing the island does not stop the timer. Starting another mode pauses the previous one. Countdown and Pomodoro show remaining progress beside the notch; a dot indicates a running stopwatch. Timers catch up after sleep but do not persist after jsland quits. System notifications require a bundled app and macOS permission; `swift run` still shows completion beside the notch.
+
+### Docker Monitor
+
+Open the **Docker** tab to see the current Docker context's containers. Running containers show CPU and memory use; click a container for its image, published ports, state, and memory usage and limit. The list refreshes every few seconds while the tab is open and stops polling when you leave the tab or close the island.
+
+This first version is read-only: manage containers from Docker Desktop or the CLI. If the Docker CLI is missing or Docker Engine is unreachable, the tab explains which one is unavailable. No Docker credentials or container data are stored by jsland.
 
 ## Development
 
